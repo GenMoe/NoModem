@@ -149,9 +149,9 @@ IRAM_ATTR static int span_locked(uint32_t rate_bits, size_t count, uint64_t at_c
 	return 0;
 }
 
-int esp_sdr_rx_capture_span_at(enum esp_sdr_rate rate, size_t count, uint64_t at_cycle,
-			       uint32_t max_wait_us, esp_sdr_rx_span_fn_t fn, void *user,
-			       struct esp_sdr_rx_span *span)
+static int capture_span_at(enum esp_sdr_rate rate, size_t count, uint64_t at_cycle,
+			   uint32_t max_wait_us, esp_sdr_rx_span_fn_t fn, void *user,
+			   struct esp_sdr_rx_span *span)
 {
 	uint32_t bits;
 	uint64_t now;
@@ -186,6 +186,16 @@ int esp_sdr_rx_capture_span_at(enum esp_sdr_rate rate, size_t count, uint64_t at
 	ret = span_locked(bits, count, at_cycle, fn, user, span);
 	sdr_irq_restore(key);
 	sdr_mutex_unlock(&esp_sdr_lock);
+	return ret;
+}
+
+int esp_sdr_rx_capture_span_at(enum esp_sdr_rate rate, size_t count, uint64_t at_cycle,
+			       uint32_t max_wait_us, esp_sdr_rx_span_fn_t fn, void *user,
+			       struct esp_sdr_rx_span *span)
+{
+	int ret = capture_span_at(rate, count, at_cycle, max_wait_us, fn, user, span);
+
+	esp_sdr_rx_count(ret, count);
 	return ret;
 }
 

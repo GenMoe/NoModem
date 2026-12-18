@@ -30,6 +30,20 @@ int32_t esp_sdr_corr_ppb;
 uint32_t esp_sdr_turn_settle_us = SDR_RETUNE_SETTLE_US;
 /* Channel bandwidth flag for the vendor tuning call, 0 = 20 MHz. */
 bool esp_sdr_turn_retune = true;
+struct esp_sdr_stats esp_sdr_stats_now;
+
+void esp_sdr_stats_get(struct esp_sdr_stats *out)
+{
+	/* No lock: copy until two copies agree (a 64-bit count read while it changes tears once). */
+	struct esp_sdr_stats again;
+
+	for (int i = 0; i < 4; i++) {
+		memcpy(out, &esp_sdr_stats_now, sizeof(*out));
+		__asm__ __volatile__("" ::: "memory");
+		memcpy(&again, &esp_sdr_stats_now, sizeof(again));
+		if (memcmp(out, &again, sizeof(again)) == 0) return;
+	}
+}
 
 static bool is_channel(uint32_t mhz)
 {
@@ -173,6 +187,7 @@ void esp_sdr_tune(void)
 	bool channel = khz == 0 && esp_sdr_fofs_khz == 0 && is_channel(esp_sdr_freq_mhz);
 
 	esp_sdr_tuned((int64_t)pll_khz * 1000 + (int64_t)khz * 1000 - exact, divided);
+	esp_sdr_stats_now.tunes++;
 
 	regi2c_enter_critical();
 	rx_lo_select(false);
@@ -281,6 +296,7 @@ int esp_sdr_tx_loop_begin_on(enum esp_sdr_rate rate, uint32_t mhz)
 		ret = -ERANGE;
 	}
 	esp_sdr_turn_retune = previous_retune;
+	if (ret == 0) esp_sdr_stats_now.tx_sessions++;
 	sdr_mutex_unlock(&esp_sdr_lock);
 	return ret;
 }

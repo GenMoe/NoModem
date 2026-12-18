@@ -49,6 +49,7 @@ int scan_init(void)
 }
 
 int scan_diag;
+struct scan_status scan_status = {.pci = -1};
 
 static int tune_khz(int32_t khz)
 {
@@ -271,10 +272,16 @@ int scan_run(const int32_t (*ranges)[2], int nranges, int shifts, struct cell *o
 {
 	const int64_t t = esp_timer_get_time();
 	int n = 0, points = 0, unreachable = 0;
+	scan_status.total = 0;
+	for (int r = 0; r < nranges; r++) scan_status.total += (int)((ranges[r][1] - ranges[r][0]) / 100 + 1);
+	scan_status.points = scan_status.cells = 0;
+	scan_status.mode = SCAN_SCANNING;
 	for (int r = 0; r < nranges; r++) {
 		P("scan: %ld.%ld - %ld.%ld MHz\n", (long)(ranges[r][0] / 1000), (long)(ranges[r][0] % 1000 / 100),
 		  (long)(ranges[r][1] / 1000), (long)(ranges[r][1] % 1000 / 100));
 		for (int32_t khz = ranges[r][0]; khz <= ranges[r][1] && n < max; khz += 100, points++) {
+			scan_status.khz = khz;
+			scan_status.points = points;
 			if (tune_khz(khz) != 0) {
 				unreachable++;
 				continue;
@@ -301,11 +308,14 @@ int scan_run(const int32_t (*ranges)[2], int nranges, int shifts, struct cell *o
 					P("scan: crystal %ld ppb from this cell; offset search now +-15 kHz\n", (long)found[i].ppb);
 				}
 				n += !again;
+				scan_status.cells = n;
 			}
 			if (points % 100 == 99) P("scan: %ld.%ld MHz, %d cells\n", (long)(khz / 1000), (long)(khz % 1000 / 100), n);
 		}
 	}
 	qsort(out, (size_t)n, sizeof(*out), by_khz);
+	scan_status.points = points;
+	scan_status.mode = SCAN_IDLE;
 	P("scan: %d points (%d not tunable), %d cells, %.0f s\n", points, unreachable, n,
 	  (double)(esp_timer_get_time() - t) / 1e6);
 	return n;
@@ -350,6 +360,9 @@ void scan_lock(int32_t khz, int pci, int shifts)
 		return;
 	}
 	P("lock: %ld.%ld MHz, a line about every second; any key stops\n", (long)(khz / 1000), (long)(khz % 1000 / 100));
+	scan_status.khz = khz;
+	scan_status.pci = -1;
+	scan_status.mode = SCAN_LOCKED;
 	while (sdr_console_getc() >= 0) {
 	}
 	for (int s = 0; s < 600 && sdr_console_getc() < 0; s++) {
@@ -359,9 +372,12 @@ void scan_lock(int32_t khz, int pci, int shifts)
 		int b = -1;
 		for (int i = 0; i < n; i++)
 			if ((pci < 0 || f[i].pci == pci) && (b < 0 || f[i].signal_db > f[b].signal_db)) b = i;
+		const bool real = b >= 0 && real_cell(&f[b]);
+		scan_status.pci = real ? f[b].pci : -1;
+		if (real) scan_status.signal_db = f[b].signal_db, scan_status.snr_db = f[b].snr_db, scan_status.cfo_hz = f[b].cfo_hz;
 		if (b < 0) {
 			P("lock: no cell%s\n", pci < 0 ? "" : " with this PCI");
-		} else if (!real_cell(&f[b])) {
+		} else if (!real) {
 			P("lock: PCI %3d here is an image of a cell 16, 32 or 48 MHz away\n", f[b].pci);
 		} else {
 			char bar[21];
@@ -376,6 +392,7 @@ void scan_lock(int32_t khz, int pci, int shifts)
 		if (left > 0) sdr_sleep_us((uint32_t)left);
 	}
 	P("lock: stopped\n");
+	scan_status.mode = SCAN_IDLE;
 }
 
 /* SIB1's band, or the frequency's (no SIB1, or SIB1's 64: a band above 64). */

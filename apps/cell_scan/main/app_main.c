@@ -2,6 +2,7 @@
 /* cell_scan: receive only. Lists the LTE cells the board hears (scan.c) and measures the board's crystal against
  * them; console commands on the "scan" task (core 1). */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,6 +15,7 @@
 #include "lab_shell.h"
 #include "scan.h"
 #include "sdr_os.h"
+#include "stats_display.h"
 
 #define SCAN_CORE 1
 #define P sdr_console_printf
@@ -100,13 +102,104 @@ static void cmd_xtal(char **w, int n)
 	}
 }
 
+/* The status pages (components/stats_display): SCAN (what the scan does now) and CELLS (the cells found). Read
+ * while the scan task writes: a line may show a cell being replaced; the next redraw is right. */
+static void page_scan(struct stats_display_page *p)
+{
+	const struct scan_status *st = &scan_status;
+	const long mhz = (long)(st->khz / 1000), tenth = (long)(st->khz % 1000 / 100);
+	char bar[21];
+	switch (st->mode) {
+	case SCAN_SCANNING:
+		snprintf(p->title, sizeof(p->title), "SCAN %d%%", st->total ? st->points * 100 / st->total : 0);
+		stats_display_line(p, 0, "at    %ld.%ld MHz %s", mhz, tenth, stats_display_band((uint32_t)mhz));
+		stats_display_line(p, 1, "point %d of %d", st->points, st->total);
+		stats_display_bar(bar, 20, (float)st->points, (float)st->total);
+		stats_display_line(p, 2, "[%s]", bar);
+		stats_display_line(p, 3, "cells %d so far", st->cells);
+		break;
+	case SCAN_LOCKED:
+		snprintf(p->title, sizeof(p->title), "LOCK");
+		stats_display_line(p, 0, "at    %ld.%ld MHz %s", mhz, tenth, stats_display_band((uint32_t)mhz));
+		if (st->pci < 0) {
+			stats_display_line(p, 1, "no cell");
+			break;
+		}
+		stats_display_line(p, 1, "PCI   %d", st->pci);
+		stats_display_line(p, 2, "sig   %.1f dB (relative)", (double)st->signal_db);
+		stats_display_line(p, 3, "SNR   %.1f dB", (double)st->snr_db);
+		stats_display_bar(bar, 20, st->snr_db, 20.0f);
+		stats_display_line(p, 4, "[%s]", bar);
+		stats_display_line(p, 5, "off   %+.0f Hz", (double)st->cfo_hz);
+		break;
+	case SCAN_SELFTEST:
+		snprintf(p->title, sizeof(p->title), "SELFTEST");
+		stats_display_line(p, 0, "made-up cells through");
+		stats_display_line(p, 1, "the detector (~30 s)");
+		break;
+	default:
+		snprintf(p->title, sizeof(p->title), "SCAN idle");
+		if (g_n < 0) {
+			stats_display_line(p, 0, "no scan yet: type");
+			stats_display_line(p, 1, "scan, or scan <band>");
+		} else {
+			int best = -1;
+			for (int i = 0; i < g_n; i++)
+				if (best < 0 || g_cells[i].signal_db > g_cells[best].signal_db) best = i;
+			stats_display_line(p, 0, "cells %d (last scan)", g_n);
+			if (best >= 0)
+				stats_display_line(p, 1, "best  %ld.%ld B%d PCI %d", (long)(g_cells[best].khz / 1000),
+						   (long)(g_cells[best].khz % 1000 / 100), g_cells[best].band, g_cells[best].pci);
+		}
+		break;
+	}
+	stats_display_line(p, 7, "xtal  %+ld ppb %s", (long)esp_sdr_get_freq_corr_ppb(),
+			   g_stored ? "stored" : "not stored");
+	stats_display_line(p, 8, "cmds  scan lock xtal stats");
+}
+
+static void page_cells(struct stats_display_page *p)
+{
+	const bool scanning = scan_status.mode == SCAN_SCANNING;
+	const int n = scanning ? scan_status.cells : g_n < 0 ? 0 : g_n;
+	snprintf(p->title, sizeof(p->title), "CELLS %d", n);
+	if (n == 0) {
+		stats_display_line(p, 0, g_n < 0 && !scanning ? "no scan yet" : "none found");
+		return;
+	}
+	stats_display_line(p, 0, "   MHz band PCI   dB  SNR");
+	for (int i = 0; i < n && i < STATS_DISPLAY_LINES - 1; i++) {
+		if (i == STATS_DISPLAY_LINES - 2 && n > STATS_DISPLAY_LINES - 1) {
+			stats_display_line(p, i + 1, "+%d more: `stats` lists", n - i);
+			break;
+		}
+		const struct cell *c = &g_cells[i];
+		stats_display_line(p, i + 1, "%4ld.%ld  %3d %3d %5.1f %4.1f", (long)(c->khz / 1000),
+				   (long)(c->khz % 1000 / 100), c->sib1 && c->si.band < 64 ? c->si.band : c->band, c->pci,
+				   (double)c->signal_db, (double)c->snr_db);
+	}
+}
+
+static void fill_page(int page, struct stats_display_page *p)
+{
+	if (page == 0) page_scan(p);
+	else page_cells(p);
+}
+
+static const struct stats_display_app status_app = {.name = "cell_scan", .pages = 2, .fill = fill_page, .tx = false};
+
 static bool run(char **w, int n)
 {
 	if (!strcmp(w[0], "scan") && n <= 3) cmd_scan(w, n);
 	else if (!strcmp(w[0], "lock") && (n == 2 || n == 3))
 		scan_lock(mhz_to_khz(w[1]), n == 3 ? atoi(w[2]) : -1, g_stored ? 3 : CS_SHIFTS_WIDE);
 	else if (!strcmp(w[0], "xtal")) cmd_xtal(w, n);
-	else if (!strcmp(w[0], "selftest")) scan_selftest();
+	else if (!strcmp(w[0], "selftest")) {
+		scan_status.mode = SCAN_SELFTEST;
+		scan_selftest();
+		scan_status.mode = SCAN_IDLE;
+	}
+	else if (!strcmp(w[0], "stats")) stats_display_print(&status_app, sdr_console_printf);
 	else if (!strcmp(w[0], "diag") && n == 2) { /* one raster point, every step printed; the crystal is not stored */
 		const int32_t k = mhz_to_khz(w[1]), r[1][2] = {{k, k}};
 		scan_diag = 1;
@@ -141,7 +234,7 @@ static void scan_task(void *arg)
 	if (rc == 0) rc = scan_init();
 	if (rc != 0) P("cell_scan: start failed (%d)\n", rc);
 	else P("cell_scan: ready; crystal %ld ppb (%s). Commands: scan [band | from to], lock <MHz> [PCI], xtal [clear], "
-	       "selftest, diag <MHz>\n", (long)ppb, g_stored ? "stored" : "not measured yet");
+	       "selftest, stats, diag <MHz>\n", (long)ppb, g_stored ? "stored" : "not measured yet");
 	static const struct lab_shell shell = {build_stamp, no_sim, sim_none, sim_clear, run};
 	lab_shell_run(&shell);
 }
@@ -152,4 +245,7 @@ void app_main(void)
 	esp_log_set_vprintf(sdr_console_vprintf);
 	if (xTaskCreatePinnedToCore(scan_task, "scan", 16384, NULL, 5, NULL, SCAN_CORE) != pdPASS)
 		P("cell_scan: no memory for the task\n");
+	/* The status display, if this build has one (menuconfig "Status display"). */
+	const esp_err_t err = stats_display_start(&status_app);
+	if (err != ESP_OK && err != ESP_ERR_NOT_SUPPORTED) P("cell_scan: display: %s\n", esp_err_to_name(err));
 }

@@ -278,6 +278,7 @@ Step by step, with hardware, crystal and troubleshooting: **[Getting started](do
 - [Getting started](docs/getting-started.md): what to buy, build, flash, your cell, troubleshooting.
 - [How it works](docs/how-it-works.md): the parts and how a connection is set up.
 - [Sockets over LTE](docs/sockets.md): the API (`lte_netif_*`), events and limits for your own app.
+- [Status display](docs/display.md): uptime, band, cells or link, radio counters on a T-Display-S3 or an SSD1306 OLED.
 - [Roadmap](docs/roadmap.md): what comes next.
 
 <details>
@@ -316,8 +317,9 @@ Step by step, with hardware, crystal and troubleshooting: **[Getting started](do
 | `components/esp_sdr` | Drives the S3 radio as a software radio |
 | `components/sdr_os` | Tasks and console glue |
 | `components/board_xtal` | The board's crystal correction, kept in flash |
+| `components/stats_display` | Status pages on a small display (T-Display-S3, SSD1306) and the console's `stats` |
 | `docs/flash` | Browser flashing page for the scanner |
-| `scripts/` | SoftSIM loader, table generators (`cell_tables.c`: your cell's tables), `lab/`: board test scripts |
+| `scripts/` | SoftSIM loader, table generators (`cell_tables.c`: your cell's tables), the display font (`gen_font5x7.py`), `lab/`: board test scripts |
 | `third_party/` | Copied files from srsRAN, esp-dsp, esp-sdr, onomondo-uicc |
 | `private/` | Your lab's cell settings and SoftSIM: example values here, yours stay unpublished ([how](docs/getting-started.md#the-private-folder)) |
 </details>

@@ -287,5 +287,15 @@ static int fire_frame_exact(const size_t counts[3], uint32_t target_cycle)
 /* The one fire call of the LTE code (in flash, not timed). */
 int esp_sdr_tx_fire_frame(const size_t counts[3], uint32_t target_cycle)
 {
-	return fire_frame_exact(counts, target_cycle);
+	int ret = fire_frame_exact(counts, target_cycle);
+
+	if (ret == 0) {
+		esp_sdr_stats_now.tx_frames++;
+		esp_sdr_stats_now.tx_samples += counts[0] + counts[1] + counts[2];
+	} else if (ret == -ETIME) {
+		esp_sdr_stats_now.tx_late++;
+	} else {
+		esp_sdr_stats_now.tx_errors++;
+	}
+	return ret;
 }

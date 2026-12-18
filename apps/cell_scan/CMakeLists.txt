@@ -8,6 +8,16 @@ set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../components")
 set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/../../components/lte_netif/sdkconfig.lte"
                        "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
 
+# NOMODEM_DISPLAY=tdisplay_s3 or ssd1306 in the environment adds a status display
+# (components/stats_display/sdkconfig.<name>); it applies to a new sdkconfig (docs/display.md).
+if(DEFINED ENV{NOMODEM_DISPLAY})
+  set(display "${CMAKE_CURRENT_LIST_DIR}/../../components/stats_display/sdkconfig.$ENV{NOMODEM_DISPLAY}")
+  if(NOT EXISTS "${display}")
+    message(FATAL_ERROR "NOMODEM_DISPLAY: no ${display}")
+  endif()
+  list(APPEND SDKCONFIG_DEFAULTS "${display}")
+endif()
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # Only main and what it REQUIRES (plus IDF's common components).
 idf_build_set_property(MINIMAL_BUILD ON)

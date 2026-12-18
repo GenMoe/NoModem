@@ -1,0 +1,85 @@
+menu "Status display"
+
+    config STATS_DISPLAY
+        bool "Show the board's status on a small display"
+        default n
+        help
+            Pages of status (what the firmware does, uptime, band, cells or link, the radio's counters, memory)
+            on the display chosen below, redrawn about once a second by a low-priority task on core 0. Off: no
+            display code is linked. The console's `stats` command prints the same pages either way.
+
+    choice STATS_DISPLAY_PANEL
+        prompt "Display"
+        depends on STATS_DISPLAY
+        default STATS_DISPLAY_TDISPLAY_S3
+
+        config STATS_DISPLAY_TDISPLAY_S3
+            bool "LilyGO T-Display-S3: its built-in 1.9\" ST7789 (8-bit parallel)"
+            help
+                The board's own wiring: data GPIO 39-42 and 45-48, WR 8, RD 9, DC 7, CS 6, reset 5, backlight 38,
+                LCD supply 15. 26 x 10 characters.
+
+        config STATS_DISPLAY_SSD1306
+            bool "SSD1306 OLED on I2C (0.96\" 128x64 or 0.91\" 128x32)"
+            help
+                Four wires: 3.3 V, GND, SDA and SCL (pins below). 21 x 8 characters (21 x 4 on 128x32).
+    endchoice
+
+    config STATS_DISPLAY_I2C_SDA
+        int "SDA GPIO"
+        depends on STATS_DISPLAY_SSD1306
+        range 0 48
+        default 8
+
+    config STATS_DISPLAY_I2C_SCL
+        int "SCL GPIO"
+        depends on STATS_DISPLAY_SSD1306
+        range 0 48
+        default 9
+
+    config STATS_DISPLAY_I2C_ADDR
+        hex "I2C address"
+        depends on STATS_DISPLAY_SSD1306
+        default 0x3C
+        help
+            0x3C on most modules, 0x3D on some.
+
+    config STATS_DISPLAY_HEIGHT
+        int "Height in pixels (64 or 32)"
+        depends on STATS_DISPLAY_SSD1306
+        range 32 64
+        default 64
+
+    config STATS_DISPLAY_RESET_GPIO
+        int "Reset GPIO (-1: none)"
+        depends on STATS_DISPLAY_SSD1306
+        range -1 48
+        default -1
+
+    config STATS_DISPLAY_ROTATE
+        bool "Turn the picture upside down"
+        depends on STATS_DISPLAY
+        default n
+
+    config STATS_DISPLAY_BUTTON_GPIO
+        int "Next-page button GPIO (-1: none, the pages turn by themselves)"
+        depends on STATS_DISPLAY
+        range -1 48
+        default 14 if STATS_DISPLAY_TDISPLAY_S3
+        default -1
+        help
+            A button to ground (internal pull-up). The T-Display-S3's right-hand key is GPIO 14.
+
+    config STATS_DISPLAY_PAGE_S
+        int "Seconds per page without a button"
+        depends on STATS_DISPLAY
+        range 1 600
+        default 5
+
+    config STATS_DISPLAY_REFRESH_MS
+        int "Redraw every (ms)"
+        depends on STATS_DISPLAY
+        range 250 10000
+        default 1000
+
+endmenu

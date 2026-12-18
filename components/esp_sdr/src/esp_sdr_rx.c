@@ -50,6 +50,7 @@ bool esp_sdr_rx_gain_refresh_after(uint32_t ms)
 {
 	if (gain_index >= 0 && sdr_uptime_ms() - gain_applied_ms > (int64_t)ms) {
 		gain_apply();
+		esp_sdr_stats_now.rx_gain_refreshes++;
 		return true;
 	}
 	return false;
@@ -241,8 +242,8 @@ static int capture_locked(enum esp_sdr_rate rate, size_t count, volatile uint32_
 
 /* Timed capture: spin with interrupts locked until at_cycle, then trigger; *t0_out just before the trigger.
  * A past at_cycle captures at once; -EINVAL if further than max_wait_us. */
-int esp_sdr_rx_capture_at(enum esp_sdr_rate rate, size_t count, struct esp_sdr_rx_burst *burst,
-			  uint64_t at_cycle, uint32_t max_wait_us, uint64_t *t0_out)
+static int rx_capture_at(enum esp_sdr_rate rate, size_t count, struct esp_sdr_rx_burst *burst,
+			 uint64_t at_cycle, uint32_t max_wait_us, uint64_t *t0_out)
 {
 	uint32_t usage;
 	uint64_t t0, now;
@@ -272,6 +273,25 @@ int esp_sdr_rx_capture_at(enum esp_sdr_rate rate, size_t count, struct esp_sdr_r
 		if (t0_out != NULL) *t0_out = t0;
 	}
 	sdr_mutex_unlock(&esp_sdr_lock);
+	return ret;
+}
+
+void esp_sdr_rx_count(int ret, size_t count)
+{
+	if (ret == 0) {
+		esp_sdr_stats_now.rx_captures++;
+		esp_sdr_stats_now.rx_samples += count;
+	} else {
+		esp_sdr_stats_now.rx_errors++;
+	}
+}
+
+int esp_sdr_rx_capture_at(enum esp_sdr_rate rate, size_t count, struct esp_sdr_rx_burst *burst,
+			  uint64_t at_cycle, uint32_t max_wait_us, uint64_t *t0_out)
+{
+	int ret = rx_capture_at(rate, count, burst, at_cycle, max_wait_us, t0_out);
+
+	esp_sdr_rx_count(ret, count);
 	return ret;
 }
 

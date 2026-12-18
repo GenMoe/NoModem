@@ -1,6 +1,7 @@
 /.build/
 /.venv/
 build/
+build-*/
 sdkconfig
 sdkconfig.old
 __pycache__/

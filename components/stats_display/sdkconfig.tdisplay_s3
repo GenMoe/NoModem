@@ -1,0 +1,3 @@
+# The LilyGO T-Display-S3 board: its built-in screen (NOMODEM_DISPLAY=tdisplay_s3).
+CONFIG_STATS_DISPLAY=y
+CONFIG_STATS_DISPLAY_TDISPLAY_S3=y

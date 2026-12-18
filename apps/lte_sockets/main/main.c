@@ -19,6 +19,7 @@
 #include "lab_shell.h"
 #include "lte_netif.h"
 #include "sdr_os.h"
+#include "status_page.h"
 
 /* The lab's USB console (end of this file, not LTE API): starts its task (core 0, low priority): `version`,
  * `reset`, `softsim load|status|clear`. ESP_LOG goes through the same writer from here on. */
@@ -286,6 +287,7 @@ void app_main(void)
 	ESP_ERROR_CHECK(esp_event_handler_instance_register(LTE_EVENT, ESP_EVENT_ANY_ID, on_event, NULL, NULL));
 	ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_PPP_GOT_IP, on_event, NULL, NULL));
 	ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_PPP_LOST_IP, on_event, NULL, NULL));
+	status_page_start(); /* the status pages and display (status_page.c), not needed for LTE */
 
 	/* The SIM: the lab sends it over USB after every reset; a product calls lte_netif_set_sim(&sim) here. */
 	lab_console_start();
@@ -335,16 +337,18 @@ static const char *sim_clear(void)
 	return lte_netif_set_sim(NULL) == ESP_OK ? "SoftSIM profile empty" : "SoftSIM busy: the LTE library runs";
 }
 
-static bool no_more(char **w, int n)
+static bool more(char **w, int n)
 {
-	(void)w;
-	(void)n;
+	if (n == 1 && !strcmp(w[0], "stats")) {
+		status_page_print(sdr_console_printf);
+		return true;
+	}
 	return false;
 }
 
 static const struct lab_shell shell = {
 	.stamp = LTE_BUILD_STAMP,	/* commit and dirty-diff hash (main/CMakeLists.txt) */
-	.sim_install = sim_install, .sim_loaded = lte_netif_has_sim, .sim_clear = sim_clear, .run = no_more,
+	.sim_install = sim_install, .sim_loaded = lte_netif_has_sim, .sim_clear = sim_clear, .run = more,
 };
 
 static void console_task(void *arg)

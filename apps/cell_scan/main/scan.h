@@ -47,6 +47,18 @@ int scan_init(void);
 /* The band of a downlink frequency (the common one when bands overlap), 0 if none. */
 int scan_band(int32_t khz);
 
+/* What the scan does now, for the status pages: written by the scan task only, read from any task. */
+enum scan_mode { SCAN_IDLE, SCAN_SCANNING, SCAN_LOCKED, SCAN_SELFTEST };
+struct scan_status {
+	volatile enum scan_mode mode;
+	int32_t khz;		/* scanning: the raster point now; locked: the cell's */
+	int points, total;	/* scanning: raster points done, of */
+	int cells;		/* scanning: cells found so far (in scan_run's out) */
+	int pci;		/* locked: the cell shown, -1 none */
+	float signal_db, snr_db, cfo_hz;
+};
+extern struct scan_status scan_status;
+
 /* The crystal: the strongest cell's offset measured again (4 subframes); 0 and *ppb, or -1 (no cell with a MIB). */
 int scan_xtal_measure(const struct cell *cells, int n, int32_t *ppb, int *which);
 void scan_print(const struct cell *c, int n);

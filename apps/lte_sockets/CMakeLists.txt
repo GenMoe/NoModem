@@ -18,6 +18,16 @@ if(DEFINED ENV{LTE_SOCKETS_LAB})
   list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.lab" "${lab_cell}")
 endif()
 
+# NOMODEM_DISPLAY=tdisplay_s3 or ssd1306 in the environment adds a status display
+# (components/stats_display/sdkconfig.<name>); it applies to a new sdkconfig (docs/display.md).
+if(DEFINED ENV{NOMODEM_DISPLAY})
+  set(display "${CMAKE_CURRENT_LIST_DIR}/../../components/stats_display/sdkconfig.$ENV{NOMODEM_DISPLAY}")
+  if(NOT EXISTS "${display}")
+    message(FATAL_ERROR "NOMODEM_DISPLAY: no ${display}")
+  endif()
+  list(APPEND SDKCONFIG_DEFAULTS "${display}")
+endif()
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # Lab only: LTE_SOCKETS_RAPID=n (0-63) sends preamble n instead of 10 (each new one is made once, see phy10).
 if(DEFINED ENV{LTE_SOCKETS_LAB} AND DEFINED ENV{LTE_SOCKETS_RAPID})

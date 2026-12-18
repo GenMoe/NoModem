@@ -132,6 +132,10 @@ int esp_sdr_bank_usage(uint32_t *usage);
 #define SDR_RETUNE_SETTLE_US 3000U
 extern uint32_t esp_sdr_turn_settle_us;
 extern bool esp_sdr_turn_retune;
+/* The counters esp_sdr_stats_get() reads (esp_sdr.c): written by the radio's calls only. */
+extern struct esp_sdr_stats esp_sdr_stats_now;
+/* Count one capture's outcome (esp_sdr_rx.c). */
+void esp_sdr_rx_count(int ret, size_t count);
 
 /* Front end to RX (after a retune or a transmission) or to TX, at the current gains; lock held. */
 void esp_sdr_rx_prepare(void);

@@ -69,6 +69,22 @@ int32_t esp_sdr_get_lo_residual_hz(void);
 /** The offset a tune to @p mhz (no kHz offset) leaves at the current crystal correction, as above, without tuning. */
 int32_t esp_sdr_lo_residual_at_hz(uint32_t mhz);
 
+/** Radio counters since boot, for a status display or the console. Read with esp_sdr_stats_get() from any task
+ * (lock free; the radio's own task is not slowed). Counted outside the timed paths, after each call returns. */
+struct esp_sdr_stats {
+	uint32_t rx_captures;		/* captures done (bursts and gapless spans) */
+	uint32_t rx_errors;		/* captures refused or failed (-EINVAL, -EAGAIN, -ETIMEDOUT, -EIO) */
+	uint64_t rx_samples;		/* complex samples captured */
+	uint32_t rx_gain_refreshes;	/* a lost forced gain written again */
+	uint32_t tunes;			/* LO tunings, retunes included */
+	uint32_t tx_sessions;		/* transmit sessions begun (esp_sdr_tx_loop_begin_on) */
+	uint32_t tx_frames;		/* frames fired (esp_sdr_tx_fire_frame) */
+	uint32_t tx_late;		/* frames refused as too late (-ETIME) */
+	uint32_t tx_errors;		/* frames that failed otherwise */
+	uint64_t tx_samples;		/* complex samples fired */
+};
+void esp_sdr_stats_get(struct esp_sdr_stats *out);
+
 #ifdef __cplusplus
 }
 #endif
