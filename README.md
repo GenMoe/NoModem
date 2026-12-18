@@ -121,6 +121,15 @@ lock: PCI  37 signal  -46.2 dB (relative) SNR  11.0 dB [###########.........] of
 (example values; progress lines left out)
 </details>
 
+### Status display (optional)
+
+<p align="center"><img src="docs/img/status-display.jpg" alt="The status display on a LilyGO T-Display-S3: the SCAN, CELLS, RADIO and SYSTEM pages" width="600"><br>
+<sub>The scanner on a LilyGO T-Display-S3, its own screen: SCAN, CELLS, RADIO and SYSTEM pages.</sub></p>
+
+A board with a screen shows the scan, the cells found, the radio's counters, uptime and memory without a PC:
+the **LilyGO T-Display-S3** (built in) or any **SSD1306 OLED** on I2C. Build with `NOMODEM_DISPLAY=tdisplay_s3` (or
+`ssd1306`); the same pages print with `stats` on any board. More in [Status display](docs/display.md).
+
 > **Privacy:** a scan tells where you are. Cell identity + area code + operator point to the towers around you.
 > Hide them before you post a scan.
 

@@ -4,7 +4,8 @@ A small screen on the board shows what the firmware does, without a PC: uptime, 
 found or the link, the radio's counters and memory. The same pages print on the console with `stats`, on any
 board.
 
-<!-- A photo of the T-Display-S3 showing the SCAN page goes here. -->
+<p align="center"><img src="img/status-display.jpg" alt="The status display on a LilyGO T-Display-S3: the SCAN, CELLS, RADIO and SYSTEM pages" width="700"><br>
+<sub>On a LilyGO T-Display-S3: SCAN, CELLS, RADIO and SYSTEM (the right-hand button turns the page).</sub></p>
 
 ## Displays
 
